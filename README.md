@@ -22,8 +22,8 @@ Tested on Windows 11 with Python 3.14.7, CPU only. You need about 3 GB of disk
 space for the libraries and models, and about 4 GB of free RAM.
 
 ```powershell
-git clone <your-repository-url>
-cd <repository-folder>
+git clone https://github.com/Shanmukh-04/document-qa-rag.git
+cd document-qa-rag
 python -m venv venv
 venv\Scripts\python -m pip install -r requirements.txt
 venv\Scripts\python app.py

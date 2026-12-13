@@ -7,6 +7,6 @@
 - [x] Tests and evaluation ([results](docs/TESTING.md))
 - [x] README, diagrams, screenshots and walkthrough notebook
 - [x] Local Git commits
-- [ ] Push to GitHub
+- [x] Push to GitHub
 - [ ] Deploy and verify
 - [ ] Improve answer quality
