@@ -17,38 +17,70 @@ TITLE = "Document Q&A"
 NO_DOCUMENTS = "No files added."
 NO_PASSAGES = "Nothing to show yet."
 
+FAVICON = Path(__file__).parent / "assets" / "favicon.svg"
+
+# Colours: navy for the header, one blue for actions, white panels on light grey.
 THEME = gr.themes.Base(
-    primary_hue=gr.themes.colors.emerald,
-    neutral_hue=gr.themes.colors.stone,
-    radius_size=gr.themes.sizes.radius_sm,
+    primary_hue=gr.themes.colors.blue,
+    neutral_hue=gr.themes.colors.slate,
+    radius_size=gr.themes.sizes.radius_md,
     # Fonts already on the computer, so the page fetches nothing from outside.
     font=["Segoe UI", "system-ui", "sans-serif"],
     font_mono=["Consolas", "monospace"],
 ).set(
-    button_primary_background_fill="#1f5c4d",
-    button_primary_background_fill_hover="#174739",
-    button_primary_background_fill_dark="#2b7a67",
-    button_primary_background_fill_hover_dark="#338f79",
-    button_primary_text_color="#ffffff",
+    body_background_fill="#f3f5f9",
+    block_background_fill="#ffffff",
+    block_border_color="#dbe2ee",
     block_shadow="none",
+    border_color_primary="#dbe2ee",
+    input_background_fill="#ffffff",
+    input_border_color="#cbd5e6",
+    input_border_color_focus="#2456d6",
+    button_primary_background_fill="#2456d6",
+    button_primary_background_fill_hover="#1c45ad",
+    button_primary_border_color="#2456d6",
+    button_primary_text_color="#ffffff",
 )
 
+# The palette is designed for a light page, so ignore a dark system setting.
+LIGHT_MODE = "() => document.body.classList.remove('dark')"
+
+# Replace the upload box's default wording.
+TEXT = gr.I18n(en={
+    "upload_text.drop_file": "Drop PDF files here",
+    "upload_text.or": "or",
+    "upload_text.click_to_upload": "Browse files",
+})
+
 CSS = """
-.gradio-container { max-width: 1080px !important; margin: 0 auto !important; }
-#topbar { border-bottom: 1px solid var(--border-color-primary); padding: 4px 0 12px; }
-#topbar h1 { margin: 0; font-size: 1.15rem; font-weight: 600; }
-#topbar p { margin: 2px 0 0; color: var(--body-text-color-subdued); font-size: .875rem; }
-.section { margin: 0; font-size: .875rem; font-weight: 600; }
-.note, .note p { color: var(--body-text-color-subdued); font-size: .8125rem; }
+.gradio-container { width: 100% !important; max-width: 1140px !important; margin: 0 auto !important; }
 .html-container { padding: 0 !important; }
-#status, #status * { border: 0 !important; box-shadow: none !important; background: transparent !important; }
-#status textarea { padding: 0 !important; }
-#chat { border: 1px solid var(--border-color-primary); }
+
+.masthead { display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  flex-wrap: wrap; background: #12233f; border-radius: 12px; padding: 18px 24px; }
+.masthead h1 { margin: 0; color: #ffffff; font-size: 1.3rem; font-weight: 600; }
+.masthead p { margin: 3px 0 0; color: #b9c7e2; font-size: .9rem; }
+.masthead span { color: #dbe6ff; border: 1px solid #3a5082; border-radius: 6px;
+  padding: 4px 10px; font-size: .8rem; }
+
+.card { background: #ffffff; border: 1px solid #dbe2ee; border-radius: 12px;
+  padding: 16px !important; box-shadow: 0 1px 3px rgba(18, 35, 63, .06); }
+.section { margin: 0; color: #12233f; font-size: .95rem; font-weight: 600; }
+
+#files { border: 1.5px dashed #a9bbdd; background: #f6f8fd; }
+#files td.filename { white-space: normal; word-break: break-word; }
+#files td.filename .stem { overflow: visible; }
+#status textarea { background: #eef3fd !important; color: #1b3463; border: 0 !important;
+  border-left: 3px solid #2456d6 !important; border-radius: 4px !important;
+  box-shadow: none !important; padding: 8px 10px !important; }
+.note, .note p { color: #5b6b86; font-size: .8125rem; }
+
+#chat { background: #fbfcfe; border: 1px solid #dbe2ee; }
 #chat .message .md { white-space: pre-wrap; }
-#chat .user-row .message { background: var(--neutral-100) !important; border-color: var(--border-color-primary) !important; }
-.dark #chat .user-row .message { background: var(--neutral-800) !important; }
-/* Answers read as page text; only the user's questions are boxed. */
-#chat .bot-row .message { background: transparent; border: 0; box-shadow: none; padding-left: 0; }
+#chat .user-row .message { background: #2456d6 !important; border-color: #2456d6 !important; }
+#chat .user-row .message * { color: #ffffff !important; }
+#chat .bot-row .message { background: transparent; border: 0; box-shadow: none; }
+#chat .bot-row .flex-wrap > .message { background: #ffffff; border: 1px solid #dbe2ee; }
 """
 
 
@@ -139,16 +171,18 @@ def build_app(embedder: Embedder, llm: LocalLLM) -> gr.Blocks:
         delete_cache=(3600, 3600),
     ) as app:
         gr.HTML(
+            "<div class='masthead'><div>"
             f"<h1>{TITLE.replace('&', '&amp;')}</h1>"
-            "<p>Ask questions about your PDF files and see which pages were used.</p>",
-            elem_id="topbar",
+            "<p>Ask questions about your PDF files and see which pages were used.</p>"
+            "</div><span>Files stay on this computer</span></div>"
         )
         pipeline = gr.State(None)
-        with gr.Row():
-            with gr.Column(scale=1, min_width=260):
-                gr.HTML("<h2 class='section'>Files</h2>")
+        with gr.Row(equal_height=False):
+            with gr.Column(scale=1, min_width=270, elem_classes="card"):
+                gr.HTML("<h2 class='section'>Your files</h2>")
                 files = gr.File(
-                    show_label=False, file_count="multiple", file_types=[".pdf"], height=160
+                    show_label=False, file_count="multiple", file_types=[".pdf"], height=170,
+                    elem_id="files",
                 )
                 status = gr.Textbox(
                     value=NO_DOCUMENTS, show_label=False, container=False, lines=2,
@@ -157,15 +191,17 @@ def build_app(embedder: Embedder, llm: LocalLLM) -> gr.Blocks:
                 gr.Markdown(
                     f"Up to {MAX_FILE_SIZE.upper().replace('MB', ' MB')} per file. "
                     "Scanned pages can't be read.\n\n"
-                    f"Runs on this computer using {LLM_MODEL.split('/')[-1]}.",
+                    f"Model: {LLM_MODEL.split('/')[-1]}",
                     elem_classes="note",
                 )
-            with gr.Column(scale=3, min_width=420):
+            with gr.Column(scale=3, min_width=420, elem_classes="card"):
+                gr.HTML("<h2 class='section'>Questions and answers</h2>")
                 # Markdown and HTML rendering stay off: answers quote PDF text,
                 # which must not be able to add links or remote images.
                 chat = gr.Chatbot(
-                    elem_id="chat", show_label=False, height=440, render_markdown=False,
-                    buttons=[], placeholder="Answers will appear here.",
+                    elem_id="chat", show_label=False, height=430, render_markdown=False,
+                    buttons=[],
+                    placeholder="Add a PDF on the left, then ask a question about it.",
                 )
                 with gr.Row(equal_height=True):
                     question = gr.Textbox(
@@ -173,7 +209,7 @@ def build_app(embedder: Embedder, llm: LocalLLM) -> gr.Blocks:
                         container=False, scale=6,
                     )
                     ask = gr.Button(
-                        "Ask", variant="primary", interactive=False, scale=1, min_width=90
+                        "Ask", variant="primary", interactive=False, scale=1, min_width=100
                     )
                 with gr.Accordion("Source text", open=False):
                     passages = gr.Textbox(
@@ -211,6 +247,9 @@ def main() -> None:
         max_file_size=MAX_FILE_SIZE,
         theme=THEME,
         css=CSS,
+        js=LIGHT_MODE,
+        i18n=TEXT,
+        favicon_path=FAVICON,
         footer_links=[],
     )
 
